@@ -346,7 +346,11 @@ func maxClients(f http.HandlerFunc) http.HandlerFunc {
 			defer func() { <-pool }()
 			globalHTTPStats.addRequestsInQueue(-1)
 			if contextCanceled(ctx) {
-				w.WriteHeader(499)
+				if contextCanceled(GlobalContext) {
+					w.WriteHeader(http.StatusServiceUnavailable)
+				} else {
+					w.WriteHeader(499)
+				}
 				return
 			}
 			f.ServeHTTP(w, r)
@@ -355,11 +359,19 @@ func maxClients(f http.HandlerFunc) http.HandlerFunc {
 			// When the client disconnects before getting the S3 handler
 			// status code response, set the status code to 499 so this request
 			// will be properly audited and traced.
-			w.WriteHeader(499)
+			if contextCanceled(GlobalContext) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			} else {
+				w.WriteHeader(499)
+			}
 		default:
 			globalHTTPStats.addRequestsInQueue(-1)
 			if contextCanceled(ctx) {
-				w.WriteHeader(499)
+				if contextCanceled(GlobalContext) {
+					w.WriteHeader(http.StatusServiceUnavailable)
+				} else {
+					w.WriteHeader(499)
+				}
 				return
 			}
 			// Send a http timeout message
